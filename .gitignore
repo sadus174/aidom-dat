@@ -1,0 +1,4 @@
+/tmp/
+/work/
+*.tmp
+.DS_Store

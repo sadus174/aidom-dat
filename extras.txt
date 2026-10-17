@@ -1,0 +1,42 @@
+# Curated parent-domain extras on top of v2fly/domain-list-community
+# category-ai-!cn. Keep parents only — Xray domain: matching covers subdomains.
+# Deliberately omits overly broad suffixes (cloudflare.com, bing.com, stripe.com).
+
+domain:clickup.com
+domain:capcut.com
+domain:capcutapi.com
+domain:capcutcdn-us.com
+domain:capcutstatic.com
+domain:capcutapi.us
+domain:make.com
+domain:deepl.com
+domain:grammarly.com
+domain:grammarly.io
+domain:kilo.ai
+domain:pollo.ai
+domain:deepseek.com
+domain:notion.so
+domain:notion.com
+domain:notionusercontent.com
+domain:zapier.com
+domain:zapier-deployment.com
+domain:miro.com
+domain:canva.com
+domain:canva-apps.com
+domain:cursorvm.com
+domain:claude.app
+domain:claude.new
+domain:claude.site
+domain:claudepages.dev
+domain:claudestudio.com
+domain:modelcontextprotocol.com
+domain:modelcontextprotocol.io
+domain:modelcontextprotocol.net
+domain:modelcontextprotocol.org
+domain:openai.fund
+domain:openai.org
+domain:gpt3-openai.com
+domain:spacex.ai
+domain:workos.com
+domain:workosdns.com
+domain:workos-dns.com
