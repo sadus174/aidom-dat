@@ -1,46 +1,85 @@
 name: release
 
+# Rebuilds aidom.dat every 6 hours from the current upstream lists and
+# publishes a new "latest" release only when the file actually changed.
 on:
+  schedule:
+    - cron: "17 */6 * * *"
   push:
-    tags:
-      - "v*"
+    branches: [main]
+    paths:
+      - build.sh
+      - extras.txt
+      - .github/workflows/release.yml
   workflow_dispatch:
-    inputs:
-      tag:
-        description: "Release tag (e.g. v2026.10.17)"
-        required: true
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
-          go-version: "1.22"
+          go-version: stable
+          cache: false
 
       - name: Build aidom.dat
-        run: ./build.sh
-
-      - name: Resolve tag
-        id: meta
         run: |
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          ./build.sh
+          # build.sh records an absolute runner path; publish a bare file name
+          # so that "sha256sum -c aidom.dat.sha256" works after download.
+          (cd dist && sha256sum aidom.dat > aidom.dat.sha256)
+
+      - name: Compare with the latest release
+        id: diff
+        run: |
+          changed=true
+          if gh release view >/dev/null 2>&1; then
+            gh release download --pattern aidom.dat --dir "$RUNNER_TEMP/prev"
+            old=$(stat -c %s "$RUNNER_TEMP/prev/aidom.dat")
+            new=$(stat -c %s dist/aidom.dat)
+            # An upstream list that was renamed or removed loads as empty:
+            # do not replace a good file with a truncated one.
+            if (( new * 10 < old * 7 )); then
+              echo "::error::aidom.dat shrank from $old to $new bytes, not publishing"
+              exit 1
+            fi
+            if cmp -s "$RUNNER_TEMP/prev/aidom.dat" dist/aidom.dat; then
+              changed=false
+              echo "aidom.dat is unchanged, nothing to publish"
+            fi
+          fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+
+      # The commit also keeps the repository active: GitHub disables scheduled
+      # workflows after 60 days without repository activity.
+      - name: Commit dist
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dist/aidom.dat dist/aidom.dat.sha256
+          if ! git diff --cached --quiet; then
+            git commit -m "Update aidom.dat"
+            git push
           fi
 
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.meta.outputs.tag }}
-          name: ${{ steps.meta.outputs.tag }}
-          files: |
-            dist/aidom.dat
-            dist/aidom.dat.sha256
-          generate_release_notes: true
+      - name: Publish the release
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          tag="v$(date -u +%Y.%m.%d-%H%M)"
+          gh release create "$tag" dist/aidom.dat dist/aidom.dat.sha256 \
+            --target "$(git rev-parse HEAD)" \
+            --title "$tag" \
+            --notes "Automatic build. SHA256: $(cut -d' ' -f1 dist/aidom.dat.sha256)" \
+            --latest
